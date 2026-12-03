@@ -10,7 +10,7 @@ Status: **Have** = shipped. A ticket number means planned. **n/a** = left out on
 
 | A person or agent can... | Status |
 |---|---|
-| Capture the whole page, including panels that scroll inside the page | Have |
+| Capture the whole page, including panels that scroll inside the page and pages that live inside an embedded frame (Claude artifacts) | Have |
 | Capture only what is on screen | Not verified - check the popup's image-only mode in NOBC-363 |
 | Capture one element or a dragged area | Later - NOBC-369 |
 | Capture several widths in one go | Have (375, 768, 1440). iPhone 390 in NOBC-304 |

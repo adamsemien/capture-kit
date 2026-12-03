@@ -6,7 +6,7 @@ export interface PageDimensions {
 export type CaptureFormat = 'png' | 'jpeg';
 
 /** Which pipeline produced the image — logged into the bundle markdown. */
-export type CaptureMode = 'standard' | 'expanded-inner-scroll' | 'scroll-stitch';
+export type CaptureMode = 'standard' | 'expanded-inner-scroll' | 'expanded-frame' | 'scroll-stitch';
 
 /** What the scroll-and-stitch path scrolled, and why it ran (see scroll-stitch.ts). */
 export interface ScrollStitchInfo {
@@ -83,6 +83,13 @@ export interface CaptureRequest {
    * command and button.
    */
   scrollStitch?: boolean;
+  /**
+   * Internal: photograph under a full-height viewport even when the page fits
+   * one shot. Set by the embedded-frame path - Chrome paints a cross-site
+   * frame only where it is on screen, so a one-shot capture beyond the
+   * viewport leaves the rest of the frame blank.
+   */
+  forceSegmented?: boolean;
 }
 
 /** One full-resolution piece of a tall capture, in image pixels from the top. */
@@ -94,6 +101,13 @@ export interface CaptureSlice {
   width: number;
   /** Columns trimmed off the left, in page pixels; 0 when untrimmed. */
   left: number;
+}
+
+export interface EmbeddedFrameInfo {
+  depth: number;
+  height: number;
+  /** The page inside the frame also had inner scrollers, unrolled too. */
+  innerScroll: boolean;
 }
 
 export interface CaptureResult {
@@ -144,6 +158,14 @@ export interface CaptureResult {
    * them unrolled. Their own content is not unrolled, and the report says so.
    */
   framesHeld?: number;
+  /**
+   * The page lives in an iframe that fills the tab (a Claude artifact): the
+   * frame was grown to the page inside it. depth = frames followed down from
+   * the top; height = the innermost page's height in CSS px.
+   */
+  embeddedFrame?: EmbeddedFrameInfo;
+  /** The frame could not be held open, so this is the page as it looks on screen. */
+  embeddedFrameAbandoned?: boolean;
   /** Elements still computed-hidden after the reveal scroll pass that were force-revealed. */
   revealForced: number;
   /**

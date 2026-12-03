@@ -1,6 +1,6 @@
 import type { CaptureTrigger, ConsoleEntry, NetworkFailure, PageMeta } from '../messages';
 import { CAPTURE_TRIGGER_LABEL, CONSOLE_LOGS_IN_BUNDLE } from '../messages';
-import type { ScrollStitchInfo, CaptureMode, PageDimensions, StampInfo } from '../capture-engine/types';
+import type { ScrollStitchInfo, CaptureMode, EmbeddedFrameInfo, PageDimensions, StampInfo } from '../capture-engine/types';
 import { classifyEnvironment } from '../env-marker';
 import { stampLabel } from '../capture-engine/stamp';
 import { redactedLabel } from '../redact';
@@ -44,6 +44,10 @@ export interface BundleInput {
   panelsReflowed?: number;
   /** Inner-scroll expansion undone because it would have hidden the page. */
   innerScrollAbandoned?: boolean;
+  /** The page lives in a frame that fills the tab, grown to its page. */
+  embeddedFrame?: EmbeddedFrameInfo;
+  /** The frame could not be held open. */
+  embeddedFrameAbandoned?: boolean;
   /** Segments stitched for the image (1 = true single-shot). */
   segments: number;
   /** Dimensions of the file on disk, footer included. */
@@ -142,6 +146,8 @@ export function captureModeLabel(
   innerScrollAbandoned = false,
   drawnOnScroll = false,
   scrollStitch?: ScrollStitchInfo,
+  embeddedFrame?: EmbeddedFrameInfo,
+  embeddedFrameAbandoned = false,
 ): string {
   if (scrollStitch) return scrollStitchLabel(scrollStitch, revealForced);
   // The counts say how many columns were unrolled and how many embedded
@@ -157,8 +163,18 @@ export function captureModeLabel(
   }
   // Undone rather than blank (NOBC-166): the reader must know this is one
   // screen of a longer page, and why.
+  // An artifact-style page: the frame holding it was grown to its height.
+  const frameLabel = embeddedFrame
+    ? `page inside an embedded frame, frame grown to ${embeddedFrame.height}px` +
+      (embeddedFrame.depth > 1 ? ` (${embeddedFrame.depth} frames deep)` : '') +
+      (embeddedFrame.innerScroll ? ' + its inner scroll unrolled' : '')
+    : 'page inside an embedded frame';
   const strategy =
-    mode === 'expanded-inner-scroll'
+    mode === 'expanded-frame'
+      ? frameLabel
+      : embeddedFrameAbandoned
+        ? 'standard (the page is inside an embedded frame that could not be grown, so this is the page as it looks on screen)'
+        : mode === 'expanded-inner-scroll'
       ? parts.length > 0
         ? `expanded inner scroll (${parts.join(', ')})`
         : 'expanded inner scroll'
@@ -171,7 +187,7 @@ export function captureModeLabel(
   const path =
     segments > 1
       ? `segmented, ${segments} segments`
-      : drawnOnScroll
+      : drawnOnScroll || mode === 'expanded-frame'
         ? 'full-height viewport, 1 segment'
         : 'single-shot';
   const reveal = revealForced > 0 ? ` + reveal-forced (${revealForced} elements)` : '';
@@ -469,6 +485,8 @@ export function buildBundleMarkdown(input: BundleInput): string {
           input.innerScrollAbandoned,
           input.drawnOnScroll,
           input.scrollStitch,
+          input.embeddedFrame,
+          input.embeddedFrameAbandoned,
         ),
         trigger: input.trigger,
         recorderActive: input.recorderActive,

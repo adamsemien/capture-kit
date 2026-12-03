@@ -1,5 +1,6 @@
 import type { CaptureRequest, CaptureResult, CaptureStrategy } from './types';
 import { CdpFullPageStrategy } from './cdp-fullpage';
+import { EmbeddedFrameStrategy, detectEmbeddedFrame } from './embedded-frame';
 import { InnerScrollExpansionStrategy, detectInnerScroll } from './inner-scroll';
 import { ScrollStitchStrategy, detectCanvasScroller } from './scroll-stitch';
 import { sliceEncodedImage } from './slices';
@@ -14,6 +15,7 @@ export type {
   CaptureResult,
   CaptureSlice,
   CaptureStrategy,
+  EmbeddedFrameInfo,
   PageDimensions,
   ScrollStitchInfo,
   StampInfo,
@@ -31,6 +33,10 @@ export { sliceFilename, SLICE_OVERLAP } from './slices';
 export async function getCaptureStrategy(tabId: number): Promise<CaptureStrategy> {
   // A canvas app repaints only what is on screen, so it has to be scrolled.
   if (await detectCanvasScroller(tabId)) return new ScrollStitchStrategy('largest', 'canvas');
+  // The page is inside an iframe that fills the tab (a Claude artifact): the
+  // top document has nothing to scroll, so grow the frame to its page.
+  const embedded = await detectEmbeddedFrame(tabId);
+  if (embedded) return new EmbeddedFrameStrategy(embedded);
   return (await detectInnerScroll(tabId))
     ? new InnerScrollExpansionStrategy()
     : new CdpFullPageStrategy();

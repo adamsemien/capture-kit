@@ -832,6 +832,7 @@ export async function captureAttached(
     // rest (see DRAWN_ON_SCROLL_MIN_REMOVED).
     const fitsInOneShot =
       !drawnOnScroll &&
+      !request.forceSegmented &&
       contentSize.width <= singleShotCap &&
       contentSize.height <= singleShotCap;
     const result = fitsInOneShot
