@@ -24,7 +24,7 @@ type PageAction = 'detect' | 'expand' | 'restore';
 
 // Runs IN THE PAGE via chrome.scripting.executeScript — must stay fully
 // self-contained (no outer-scope references survive serialization).
-function innerScrollPage(
+export function innerScrollPage(
   action: PageAction,
 ): { shouldExpand: boolean; count: number; framesHeld: number; abandoned: boolean; reflowed: number } {
   const STYLE_ID = '__capture_kit_expand__';

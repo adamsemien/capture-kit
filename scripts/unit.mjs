@@ -25,6 +25,7 @@ export { bandHeight, stampLabel } from '${ROOT}/src/lib/capture-engine/stamp.ts'
 export { readEncodedImageSize } from '${ROOT}/src/lib/capture-engine/image-size.ts';
 export { contextBlock, buildBundleMarkdown, captureModeLabel, withLatestNotice, LATEST_NOTICE, OUTPUT_README } from '${ROOT}/src/lib/bundle/markdown.ts';
 export { planScrollOffsets } from '${ROOT}/src/lib/capture-engine/segments.ts';
+export { findFrameChain, FRAME_DOMINANT_SHARE } from '${ROOT}/src/lib/capture-engine/embedded-frame.ts';
 export { planScrollStops, MAX_SCROLL_FRAMES, FRAME_OVERLAP } from '${ROOT}/src/lib/capture-engine/scroll-stitch.ts';
 export { scrollStitchLabel } from '${ROOT}/src/lib/bundle/markdown.ts';
 export { planSlices, wholeImageScale, scaledSize, baseSliceHeight, sliceFilename, SLICE_OVERLAP, MAX_SLICES, MAX_CAPTURE_HEIGHT } from '${ROOT}/src/lib/capture-engine/slices.ts';
@@ -1571,6 +1572,67 @@ test('the mask patterns survive the trip into the page and still match', () => {
     assert.ok(res.some((re) => { re.lastIndex = 0; return re.test(`key ${secret} here`); }), secret);
   }
   assert.ok(!res.some((re) => { re.lastIndex = 0; return re.test('An ordinary sentence about authors and sessions.'); }));
+});
+
+console.log('\nEmbedded frames (claude.ai artifacts)');
+// Shapes measured on claude.ai/artifact on 2026-12-03: top document one
+// screen (2560x1289), one frame 2560x1244 on claudeusercontent.com.
+const ART = 'https://abc.frame.claudeusercontent.com';
+const topShell = (frames, docHeight = 1289) => ({
+  frameId: 0, width: 2560, height: 1289, origin: 'https://claude.ai', docHeight, frames,
+});
+const artFrame = { index: 0, origin: ART, width: 2560, height: 1244, share: 0.965 };
+test('artifact page: follows the top into the frame that fills it', () => {
+  const chain = mod.findFrameChain([
+    topShell([artFrame, { index: 1, origin: '', width: 1, height: 1, share: 0 }]),
+    { frameId: 7, width: 2560, height: 1244, origin: ART, docHeight: 6200, frames: [] },
+  ]);
+  assert.deepEqual(chain, [{ parentFrameId: 0, index: 0, childFrameId: 7 }]);
+});
+test('frame inside a frame: both links, top to bottom', () => {
+  const chain = mod.findFrameChain([
+    topShell([artFrame]),
+    { frameId: 3, width: 2560, height: 1244, origin: ART, docHeight: 1244,
+      frames: [{ index: 0, origin: 'https://inner.example', width: 2560, height: 1244, share: 1 }] },
+    { frameId: 9, width: 2560, height: 1244, origin: 'https://inner.example', docHeight: 5000, frames: [] },
+  ]);
+  assert.deepEqual(chain.map((l) => l.childFrameId), [3, 9]);
+});
+test('a page that scrolls on its own is not an embedded-page shell', () => {
+  assert.deepEqual(mod.findFrameChain([
+    topShell([artFrame], 4000),
+    { frameId: 7, width: 2560, height: 1244, origin: ART, docHeight: 6200, frames: [] },
+  ]), []);
+});
+test('a small embed (video, map) is not the page', () => {
+  assert.deepEqual(mod.findFrameChain([
+    topShell([{ index: 0, origin: ART, width: 800, height: 450, share: 0.11 }]),
+    { frameId: 7, width: 800, height: 450, origin: ART, docHeight: 900, frames: [] },
+  ]), []);
+});
+test('two same-size frames with no origin to tell them apart: no guess', () => {
+  assert.deepEqual(mod.findFrameChain([
+    topShell([{ ...artFrame, origin: '' }]),
+    { frameId: 7, width: 2560, height: 1244, origin: 'https://a.example', docHeight: 6200, frames: [] },
+    { frameId: 8, width: 2560, height: 1244, origin: 'https://b.example', docHeight: 6200, frames: [] },
+  ]), []);
+});
+test('one same-size frame and no src origin (srcdoc): matched on size', () => {
+  const chain = mod.findFrameChain([
+    topShell([{ ...artFrame, origin: '' }]),
+    { frameId: 7, width: 2561, height: 1243, origin: 'null', docHeight: 6200, frames: [] },
+  ]);
+  assert.equal(chain.length, 1);
+});
+test('report names the embedded-frame path and its depth', () => {
+  const label = mod.captureModeLabel('expanded-frame', 0, 1, 0, 0, 0, 0, false, false, undefined,
+    { depth: 2, height: 6200, innerScroll: false });
+  assert.match(label, /page inside an embedded frame, frame grown to 6200px \(2 frames deep\)/);
+  assert.match(label, /full-height viewport, 1 segment/);
+});
+test('report says when the frame could not be grown', () => {
+  const label = mod.captureModeLabel('standard', 0, 1, 0, 0, 0, 0, false, false, undefined, undefined, true);
+  assert.match(label, /could not be grown/);
 });
 
 rmSync(dir, { recursive: true, force: true });
