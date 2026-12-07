@@ -296,6 +296,8 @@ export interface CaptureResultMeta {
   autoCopyImage?: boolean;
   /** With autoCopyImage: the automatic write carries the image alone, no report text. */
   clipboardImageOnly?: boolean;
+  /** The captured page, for "Send to receipts" (only its origin ever leaves the machine). */
+  page?: { url: string; title: string };
   createdAt: number;
 }
 
