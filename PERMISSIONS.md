@@ -1,7 +1,9 @@
 # Permissions
 
 Every permission Capture Kit requests, and why. The extension makes **no
-network requests of its own**: no analytics, no telemetry, no server. What it
+network requests of its own** except one you choose: **Send to receipts**,
+off until you paste an app address and key in Settings, sends one capture to
+that app when you press it. No analytics, no telemetry, no server of ours. What it
 captures stays on your machine, in the folder you chose (or your Downloads
 folder) and on your clipboard. The one fetch it makes is reading a page's own
 source maps, from the same place the page loaded its scripts, so console errors

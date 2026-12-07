@@ -42,6 +42,7 @@ export { patternSources } from '${ROOT}/src/lib/mask-secrets.ts';
 export { buildSessionIndex } from '${ROOT}/src/lib/session/manifest.ts';
 export { frameDifference, selectFrames, FramePicker, changeBox, sheetPlan, sheetLayout, offsetLabel, eventsDuringClip, buildClipMarkdown, clampClipSeconds, clampClipDelay, frameFilename, THUMB_W, THUMB_H } from '${ROOT}/src/lib/clip/frames.ts';
 export { decodeMappings, SourceMapIndex, parseSourceMap, cleanSourcePath, findSourceMapUrl, dataUrlText, parseFrame, formatFrame, FrameMapper, mapPageSources, sourceMapLabel } from '${ROOT}/src/lib/source-map.ts';
+export { normalizeEndpoint, isReceiptsKey, pageOrigin, receiptBody, describeAnswer, MAX_SEND_BYTES } from '${ROOT}/src/lib/receipts.ts';
 `;
 
 const entryPath = join(dir, 'entry.ts');
@@ -1633,6 +1634,34 @@ test('report names the embedded-frame path and its depth', () => {
 test('report says when the frame could not be grown', () => {
   const label = mod.captureModeLabel('standard', 0, 1, 0, 0, 0, 0, false, false, undefined, undefined, true);
   assert.match(label, /could not be grown/);
+});
+
+test('receipts: the app address must be https (http only for localhost)', () => {
+  assert.equal(mod.normalizeEndpoint('https://app.example.com/operator/x'), 'https://app.example.com');
+  assert.equal(mod.normalizeEndpoint('http://app.example.com'), null);
+  assert.equal(mod.normalizeEndpoint('http://localhost:3000'), 'http://localhost:3000');
+  assert.equal(mod.normalizeEndpoint('not a url'), null);
+});
+test('receipts: only a whole nobc_ key is accepted', () => {
+  assert.equal(mod.isReceiptsKey('nobc_' + 'a'.repeat(40)), true);
+  assert.equal(mod.isReceiptsKey('nobc_short'), false);
+});
+test('receipts: only the page origin is sent, never the path or query', () => {
+  const body = mod.receiptBody({ requestId: 'ck_1234abcd', mime: 'image/jpeg', base64: 'AAAA', title: 'Your order', url: 'https://shop.example/orders/123?token=secret' });
+  assert.equal(body.pageUrl, 'https://shop.example');
+  assert.equal(body.pageTitle, 'Your order');
+  assert.equal(mod.pageOrigin('chrome://settings'), null);
+});
+test('receipts: refuses a non-image or an oversize capture', () => {
+  assert.throws(() => mod.receiptBody({ requestId: 'ck_1', mime: 'video/webm', base64: 'AAAA' }), /JPEG or PNG/);
+  const big = 'A'.repeat(Math.ceil((mod.MAX_SEND_BYTES + 10) * 4 / 3));
+  assert.throws(() => mod.receiptBody({ requestId: 'ck_1', mime: 'image/png', base64: big }), /over 3 MB/);
+});
+test('receipts: the answer in words', () => {
+  assert.equal(mod.describeAnswer(201, { vendor: 'Uber', totalCents: 2340 }).summary, 'Uber $23.40 sent to receipts to sort.');
+  assert.equal(mod.describeAnswer(200, { duplicate: true }).summary, 'Receipt was already sent.');
+  assert.match(mod.describeAnswer(401, {}).message, /refused/);
+  assert.equal(mod.describeAnswer(422, { error: 'That capture is empty.' }).message, 'That capture is empty.');
 });
 
 rmSync(dir, { recursive: true, force: true });

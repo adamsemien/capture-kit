@@ -2,6 +2,7 @@ import type { CaptureResultMeta, ResultImagePayload } from '../lib/messages';
 import { buildClipboardMarkdown } from '../lib/bundle/markdown';
 import { requestOutputDirPermission } from '../lib/output-dir';
 import { LARGE_PNG_BYTES, toClipboardPng } from '../lib/clipboard-png';
+import { getReceiptsConfig, receiptBody, sendReceipt } from '../lib/receipts';
 
 const headlineEl = document.getElementById('headline') as HTMLHeadingElement;
 const metaEl = document.getElementById('meta') as HTMLDivElement;
@@ -11,6 +12,7 @@ const markdownPane = document.getElementById('markdown-pane') as HTMLElement;
 const markdownEl = document.getElementById('markdown') as HTMLPreElement;
 const showInFinderBtn = document.getElementById('show-in-finder') as HTMLButtonElement;
 const copyReportBtn = document.getElementById('copy-report') as HTMLButtonElement;
+const sendReceiptBtn = document.getElementById('send-receipt') as HTMLButtonElement;
 const copyImageReportBtn = document.getElementById('copy-image-report') as HTMLButtonElement;
 const copyImageBtn = document.getElementById('copy-image') as HTMLButtonElement;
 const copyImageKeyEl = document.getElementById('copy-image-key') as HTMLSpanElement;
@@ -290,6 +292,42 @@ async function resolvePaths(meta: CaptureResultMeta): Promise<string[]> {
   return lines;
 }
 
+/**
+ * "Send to receipts": shown only once an address and a receipts key are saved
+ * in settings, and only for a single-image capture. One press sends one
+ * capture; the capture id is the retry key, so pressing again never makes a
+ * second receipt.
+ */
+async function setUpSendReceipt(captureId: string, meta: CaptureResultMeta): Promise<void> {
+  if (meta.kind === 'sweep' || meta.images.length !== 1) return;
+  const config = await getReceiptsConfig().catch(() => null);
+  if (!config) return;
+  sendReceiptBtn.hidden = false;
+  sendReceiptBtn.addEventListener('click', async () => {
+    sendReceiptBtn.disabled = true;
+    setStatus('Sending to receipts');
+    try {
+      const image = await fetchImage(captureId, 0);
+      if (!image) throw new Error('The image preview expired. Capture it again.');
+      const body = receiptBody({
+        requestId: `ck_${captureId}`,
+        mime: image.mime,
+        base64: image.base64,
+        title: meta.page?.title,
+        url: meta.page?.url,
+        fileName: meta.images[0]?.filename,
+      });
+      const outcome = await sendReceipt(config, body);
+      if (!outcome.ok) throw new Error(outcome.message);
+      setStatus(outcome.summary);
+      sendReceiptBtn.textContent = 'Sent';
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : 'Not sent.', true);
+      sendReceiptBtn.disabled = false;
+    }
+  });
+}
+
 async function main(): Promise<void> {
   const captureId = new URLSearchParams(location.search).get('id') ?? '';
   const key = `result:${captureId}`;
@@ -352,6 +390,7 @@ async function main(): Promise<void> {
 
   copyImageBtn.addEventListener('click', () => void copyImage(captureId));
   copyImageReportBtn.addEventListener('click', () => void copyImageAndReport(captureId, meta));
+  void setUpSendReceipt(captureId, meta);
 
   /*
    * Two paths, separated by a modifier rather than a setting. A designer wants

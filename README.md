@@ -131,6 +131,16 @@ visit"** when Chrome asks, and the folder keeps working across restarts. If the
 permission ever lapses, captures fall back to Downloads and the result tab
 offers a one-click **Reconnect**.
 
+## Send to receipts
+
+Off until you set it up. In Settings > Send to receipts, paste your app's
+address and a receipts key (in NoBC OS: Settings > API keys, "Capture Kit
+receipts" - it can add a receipt and read nothing). The result tab then shows
+**Send to receipts**, which sends that one capture to the app's receipts to
+sort. Only the image, the page title and the site's address (`https://site`,
+never the rest of the link) are sent, and only when you press it. Pressing it
+twice keeps one receipt.
+
 ## Session capture and responsive sweep
 
 - **Capture session** picks tabs across your windows and captures them one by
