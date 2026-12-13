@@ -85,7 +85,7 @@ Capture Kit captures the current web page - as a full-page screenshot or a short
 
 **Remote code:** No, I am not using remote code. (All code is bundled in the package.)
 
-**Data usage:** tick nothing - Capture Kit collects none of the listed data types. Then certify all three statements (not sold to third parties, not used for unrelated purposes, not used for creditworthiness).
+**Data usage:** tick nothing - Capture Kit collects none of the listed data types. (Since 0.5.0, Send to receipts sends one capture to an app address the user types in themselves, only when they press it; the developer receives nothing. Re-check this answer against the dashboard's current wording before the next submission.) Then certify all three statements (not sold to third parties, not used for unrelated purposes, not used for creditworthiness).
 
 **Privacy policy URL:** https://github.com/adamsemien/capture-kit/blob/main/PRIVACY.md (works once the repo is public).
 

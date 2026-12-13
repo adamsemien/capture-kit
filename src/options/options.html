@@ -210,6 +210,29 @@
         </div>
       </section>
 
+      <section class="card">
+        <h2 class="label">Send to receipts</h2>
+        <div class="field">
+          <span class="field-text">
+            <span class="field-title">Your app and its receipts key</span>
+            <small>
+              Off until both are saved. Then the result tab shows <b>Send to receipts</b>, which sends that one
+              capture to Production &gt; Receipts to sort. Only the image, the page title and the site's
+              address (never the rest of the link) are sent, and only when you press it. Make the key in the
+              app under Settings &gt; API keys, as "Capture Kit receipts": it can add a receipt and read
+              nothing. It is kept on this computer only.
+            </small>
+            <input id="receipts-endpoint" class="text-input" type="url" placeholder="https://app.thenobadcompany.com" autocomplete="off" spellcheck="false" />
+            <input id="receipts-key" class="text-input" type="password" placeholder="nobc_..." autocomplete="off" spellcheck="false" />
+            <span class="output-dir">
+              <button id="receipts-save" type="button">Save</button>
+              <button id="receipts-forget" type="button" hidden>Forget</button>
+            </span>
+            <small id="receipts-note" class="note" hidden></small>
+          </span>
+        </div>
+      </section>
+
       <p id="status" class="status"></p>
     </main>
     <script src="options.js"></script>

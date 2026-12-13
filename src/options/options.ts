@@ -6,6 +6,7 @@ import {
   requestOutputDirPermission,
   saveOutputDir,
 } from '../lib/output-dir';
+import { getReceiptsConfig, isReceiptsKey, normalizeEndpoint, saveReceiptsConfig } from '../lib/receipts';
 
 const segmentInput = document.getElementById('segment-size') as HTMLInputElement;
 const includeLogsInput = document.getElementById('include-logs') as HTMLInputElement;
@@ -31,6 +32,11 @@ const dirNameEl = document.getElementById('output-dir-name') as HTMLElement;
 const dirChooseBtn = document.getElementById('output-dir-choose') as HTMLButtonElement;
 const dirClearBtn = document.getElementById('output-dir-clear') as HTMLButtonElement;
 const dirNoteEl = document.getElementById('output-dir-note') as HTMLElement;
+const receiptsEndpointInput = document.getElementById('receipts-endpoint') as HTMLInputElement;
+const receiptsKeyInput = document.getElementById('receipts-key') as HTMLInputElement;
+const receiptsSaveBtn = document.getElementById('receipts-save') as HTMLButtonElement;
+const receiptsForgetBtn = document.getElementById('receipts-forget') as HTMLButtonElement;
+const receiptsNoteEl = document.getElementById('receipts-note') as HTMLElement;
 
 let statusTimer: number | undefined;
 
@@ -218,5 +224,41 @@ dirClearBtn.addEventListener('click', () => {
   })();
 });
 
+function receiptsNote(text: string): void {
+  receiptsNoteEl.textContent = text;
+  receiptsNoteEl.hidden = !text;
+}
+
+/** The key is never shown back: a saved one reads as dots with "Saved". */
+async function renderReceipts(): Promise<void> {
+  const config = await getReceiptsConfig();
+  receiptsEndpointInput.value = config?.endpoint ?? '';
+  receiptsKeyInput.value = '';
+  receiptsKeyInput.placeholder = config ? 'Saved - paste a new key to replace it' : 'nobc_...';
+  receiptsForgetBtn.hidden = !config;
+  receiptsNote(config ? 'On: the result tab shows Send to receipts.' : '');
+}
+
+receiptsSaveBtn.addEventListener('click', () => {
+  void (async () => {
+    const endpoint = normalizeEndpoint(receiptsEndpointInput.value);
+    if (!endpoint) return receiptsNote('Type the app address, starting with https://');
+    const current = await getReceiptsConfig();
+    const key = receiptsKeyInput.value.trim() || current?.key || '';
+    if (!isReceiptsKey(key)) return receiptsNote('Paste the whole key: nobc_ followed by 40 characters.');
+    await saveReceiptsConfig({ endpoint, key });
+    await renderReceipts();
+    flashStatus('Saved');
+  })();
+});
+receiptsForgetBtn.addEventListener('click', () => {
+  void (async () => {
+    await saveReceiptsConfig(null);
+    await renderReceipts();
+    flashStatus('Forgotten');
+  })();
+});
+
 void load();
 void renderOutputDir();
+void renderReceipts();
